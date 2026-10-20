@@ -1,0 +1,26 @@
+{
+  "cli": {
+    "version": ">= 21.3.0",
+    "appVersionSource": "local"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "environment": "development",
+      "env": {
+        "ALLOW_ANDROID_CLEARTEXT_TRAFFIC": "true"
+      }
+    },
+    "preview": {
+      "distribution": "internal",
+      "environment": "development",
+      "android": {
+        "buildType": "apk"
+      },
+      "env": {
+        "ALLOW_ANDROID_CLEARTEXT_TRAFFIC": "true"
+      }
+    }
+  }
+}

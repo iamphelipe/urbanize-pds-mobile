@@ -1,0 +1,11 @@
+{
+  "name": "decode-uri-component",
+  "version": "0.5.0-urbanize.1",
+  "description": "CommonJS-compatible vendored build of decode-uri-component 0.5.0 for Urbanize",
+  "main": "index.js",
+  "sideEffects": false,
+  "license": "MIT",
+  "engines": {
+    "node": ">=14.16"
+  }
+}

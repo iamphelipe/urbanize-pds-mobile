@@ -1,0 +1,81 @@
+{
+  "expo": {
+    "name": "Urbanize PDS",
+    "slug": "urbanize-pds-mobile",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/urbanize-app-icon.png",
+    "scheme": "urbanizepds",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "br.edu.urbanizepds.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "O Urbanize usa a câmera para fotografar problemas urbanos, como buracos na rua ou lixo acumulado, e anexar essas fotos ao relato registrado na plataforma.",
+        "NSLocationWhenInUseUsageDescription": "O Urbanize usa sua localização para ajudar a preencher seu endereço e marcar no mapa o local de uma solicitação, como um buraco na rua, ajudando a identificar a localização correta do problema.",
+        "NSPhotoLibraryUsageDescription": "O Urbanize permite selecionar fotos da sua biblioteca para anexar ao relato registrado na plataforma, por exemplo, uma foto de um buraco na rua."
+      },
+      "usesAppleSignIn": true
+    },
+    "android": {
+      "package": "br.edu.urbanizepds.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/images/urbanize-app-symbol.png"
+      },
+      "softwareKeyboardLayoutMode": "resize",
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "output": "static",
+      "favicon": "./assets/images/urbanize-app-icon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/urbanize-app-symbol.png",
+          "imageWidth": 220,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFFFF",
+          "dark": {
+            "image": "./assets/images/urbanize-app-symbol.png",
+            "backgroundColor": "#FFFFFF"
+          }
+        }
+      ],
+      "expo-secure-store",
+      "expo-font",
+      "expo-image",
+      "expo-web-browser",
+      "expo-status-bar",
+      "expo-notifications",
+      "expo-apple-authentication",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "O Urbanize usa a câmera para fotografar problemas urbanos, como buracos na rua ou lixo acumulado, e anexar essas fotos ao relato registrado na plataforma.",
+          "photosPermission": "O Urbanize permite selecionar fotos da sua biblioteca para anexar ao relato registrado na plataforma, por exemplo, uma foto de um buraco na rua.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O Urbanize usa sua localização para ajudar a preencher seu endereço e marcar no mapa o local de uma solicitação, como um buraco na rua, ajudando a identificar a localização correta do problema.",
+          "locationAlwaysAndWhenInUsePermission": "O Urbanize usa sua localização para ajudar a preencher seu endereço e marcar no mapa o local de uma solicitação, como um buraco na rua, ajudando a identificar a localização correta do problema.",
+          "locationAlwaysPermission": "O Urbanize usa sua localização para ajudar a preencher seu endereço e marcar no mapa o local de uma solicitação, como um buraco na rua, ajudando a identificar a localização correta do problema."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    },
+    "extra": {
+      "router": {}
+    }
+  }
+}

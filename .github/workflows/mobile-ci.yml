@@ -1,0 +1,54 @@
+name: Mobile CI
+
+on:
+  pull_request:
+    branches:
+      - developer
+      - main
+  push:
+    branches:
+      - developer
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate Mobile
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Registration unit tests
+        run: npm run test:unit
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Verify dependency security
+        run: npm run security:dependencies
+
+      - name: Verify production iOS bundle
+        run: |
+          npx expo export --platform ios --source-maps --output-dir dist/security-ios --max-workers 2
+          node scripts/verify-mobile-bundle-security.cjs dist/security-ios

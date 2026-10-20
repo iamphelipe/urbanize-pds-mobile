@@ -1,0 +1,2 @@
+# Keep verified upstream source bytes stable on Windows checkouts.
+lib/*.js text eol=lf
