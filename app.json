@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Urbanize PDS",
-    "slug": "urbanize-pds-mobile",
+    "slug": "urbanize-pds",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/urbanize-app-icon.png",
@@ -75,7 +75,11 @@
       "reactCompiler": true
     },
     "extra": {
-      "router": {}
-    }
+      "router": {},
+      "eas": {
+        "projectId": "7f68483a-da47-41b6-9300-e50ac7e1a9ae"
+      }
+    },
+    "owner": "urbanizepds2026s-team"
   }
 }

@@ -14,13 +14,16 @@
     },
     "preview": {
       "distribution": "internal",
-      "environment": "development",
+      "environment": "preview",
       "android": {
         "buildType": "apk"
       },
       "env": {
-        "ALLOW_ANDROID_CLEARTEXT_TRAFFIC": "true"
-      }
+        "ALLOW_ANDROID_CLEARTEXT_TRAFFIC": "false",
+        "EXPO_PUBLIC_API_URL": "https://urbanize-pds-backend.onrender.com/api",
+        "EXPO_PUBLIC_REALTIME_URL": "https://urbanize-pds-backend.onrender.com"
+      },
+      "developmentClient": false
     }
   }
 }
