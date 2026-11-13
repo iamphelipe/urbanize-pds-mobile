@@ -40,6 +40,7 @@ function setupQueue() {
 }
 
 const payload = {
+  categoryId: 'OTHER',
   description: 'Farmácia municipal sem dipirona disponível.', latitude: -10, longitude: -48,
   street: 'Rua A', district: 'Centro', city: 'Cidade', state: 'TO', images: [],
 };
@@ -90,4 +91,13 @@ test('envio online aceita zero fotos e continua anexando fotos quando fornecidas
   assert.equal(submissions[0].find(([key]) => key === 'description')[1], payload.description);
   await serviceRequestService.create({ ...payload, images: [{ uri: 'camera/photo.jpg' }] });
   assert.equal(submissions[1].filter(([key]) => key === 'images').length, 1);
+  const before = submissions.length;
+  await assert.rejects(serviceRequestService.create({ ...payload, categoryId: undefined }), /Selecione uma categoria/);
+  assert.equal(submissions.length, before);
+});
+
+test('DEF05: não grava na fila offline sem uma categoria escolhida', async () => {
+  const { storage } = setupQueue();
+  await assert.rejects(storage.savePendingServiceRequest('citizen', { ...payload, categoryId: undefined }), /Selecione uma categoria/);
+  assert.deepEqual(await storage.getPendingServiceRequests('citizen'), []);
 });

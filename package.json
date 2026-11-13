@@ -10,7 +10,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --test tests/citizenRegistration.test.mjs tests/optionalRequestPhotos.test.mjs",
+    "test:unit": "node --test tests/citizenRegistration.test.mjs tests/optionalRequestPhotos.test.mjs tests/weeklyRetest.test.mjs",
     "security:dependencies": "node scripts/verify-braces-security.cjs && node scripts/audit-braces-upstream.cjs && node scripts/verify-node-forge-security.cjs && node scripts/audit-node-forge-upstream.cjs && npm audit --audit-level=low && node scripts/verify-image-size-security.cjs"
   },
   "dependencies": {

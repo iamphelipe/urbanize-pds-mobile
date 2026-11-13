@@ -233,6 +233,8 @@ export default function NewRequestScreen() {
     null,
   );
   const [images, setImages] = useState<SelectedImage[]>([]);
+  const [isPickingPhotos, setIsPickingPhotos] = useState(false);
+  const photoPickerActiveRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoadingLocation, setIsLoadingLocation] = useState(false);
   const [isSavingOffline, setIsSavingOffline] = useState(false);
@@ -399,6 +401,10 @@ export default function NewRequestScreen() {
   );
 
   const selectedCategory = useMemo<AvailableServiceCategory | null>(() => {
+    if (selectedCategoryKey === null) {
+      return null;
+    }
+
     if (selectedCategoryKey === MANUAL_TRIAGE_CATEGORY_KEY) {
       return manualTriageCategory;
     }
@@ -608,7 +614,8 @@ export default function NewRequestScreen() {
     }
   }, [isOnline, userId]);
 
-  async function handleTakePhoto() {
+  async function handlePickPhotos(source: "camera" | "gallery") {
+    if (photoPickerActiveRef.current) return;
     setError(null);
 
     if (images.length >= MAX_IMAGES) {
@@ -616,34 +623,53 @@ export default function NewRequestScreen() {
       return;
     }
 
-    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    photoPickerActiveRef.current = true;
+    setIsPickingPhotos(true);
+    try {
+      if (source === "camera") {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permission.granted) {
+          setError("Permita o acesso à câmera para tirar a foto do problema.");
+          return;
+        }
+      }
 
-    if (!permission.granted) {
-      setError("Permita o acesso à câmera para tirar a foto do problema.");
-      return;
+      const result = source === "camera"
+        ? await ImagePicker.launchCameraAsync({
+            allowsEditing: false,
+            mediaTypes: ["images"],
+            quality: 0.85,
+          })
+        : await ImagePicker.launchImageLibraryAsync({
+            allowsEditing: false,
+            mediaTypes: ["images"],
+            quality: 0.85,
+            allowsMultipleSelection: true,
+            selectionLimit: MAX_IMAGES - images.length,
+          });
+
+      if (result.canceled) return;
+      const selectedImages = result.assets.map((asset, index) => {
+        const name = asset.fileName ?? getImageName(asset.uri, images.length + index);
+        return { uri: asset.uri, name, type: asset.mimeType ?? getImageMimeType(name) };
+      });
+      setImages((currentImages) => {
+        const seen = new Set(currentImages.map((image) => image.uri));
+        const additions = selectedImages.filter((image) => {
+          if (seen.has(image.uri)) return false;
+          seen.add(image.uri);
+          return true;
+        });
+        return [...currentImages, ...additions].slice(0, MAX_IMAGES);
+      });
+    } catch {
+      setError(source === "camera"
+        ? "Não foi possível abrir a câmera. Tente novamente."
+        : "Não foi possível abrir a galeria. Tente novamente.");
+    } finally {
+      photoPickerActiveRef.current = false;
+      setIsPickingPhotos(false);
     }
-
-    const result = await ImagePicker.launchCameraAsync({
-      allowsEditing: false,
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.85,
-    });
-
-    if (result.canceled || !result.assets[0]) {
-      return;
-    }
-
-    const asset = result.assets[0];
-    const name = asset.fileName ?? getImageName(asset.uri, images.length);
-
-    setImages((currentImages) => [
-      ...currentImages,
-      {
-        uri: asset.uri,
-        name,
-        type: asset.mimeType ?? getImageMimeType(name),
-      },
-    ]);
   }
 
   function handleRemoveImage(uri: string) {
@@ -654,11 +680,7 @@ export default function NewRequestScreen() {
 
   function handleSelectArea(areaId: string) {
     setSelectedAreaId(areaId);
-    setSelectedCategoryKey(
-      areaId === MANUAL_TRIAGE_AREA_ID
-        ? MANUAL_TRIAGE_CATEGORY_KEY
-        : null,
-    );
+    setSelectedCategoryKey(null);
     setError(null);
   }
 
@@ -833,7 +855,7 @@ export default function NewRequestScreen() {
 
     const payload = {
       description: normalizedDescription,
-      categoryId: selectedCategory.id ?? undefined,
+      categoryId: selectedCategory.id ?? MANUAL_TRIAGE_CATEGORY_KEY,
       latitude: latitude.trim(),
       longitude: longitude.trim(),
       street: normalizedStreet,
@@ -1271,9 +1293,12 @@ export default function NewRequestScreen() {
 
             {selectedAreaId === MANUAL_TRIAGE_AREA_ID &&
             manualTriageCategory ? (
-              <View style={[styles.serviceButton, styles.serviceButtonSelected]}>
+              <Pressable accessibilityRole="radio"
+                accessibilityState={{ checked: selectedCategoryKey === MANUAL_TRIAGE_CATEGORY_KEY }}
+                onPress={() => { setSelectedCategoryKey(MANUAL_TRIAGE_CATEGORY_KEY); setError(null); }}
+                style={[styles.serviceButton, selectedCategoryKey === MANUAL_TRIAGE_CATEGORY_KEY && styles.serviceButtonSelected]}>
                 <View style={styles.serviceContent}>
-                  <Text style={[styles.serviceText, styles.categoryTextSelected]}>
+                  <Text style={[styles.serviceText, selectedCategoryKey === MANUAL_TRIAGE_CATEGORY_KEY && styles.categoryTextSelected]}>
                     {manualTriageCategory.name}
                   </Text>
                   <Text style={styles.serviceDescription}>
@@ -1282,11 +1307,11 @@ export default function NewRequestScreen() {
                   </Text>
                 </View>
                 <MaterialIcons
-                  color={colors.primary}
-                  name="radio-button-checked"
+                  color={selectedCategoryKey === MANUAL_TRIAGE_CATEGORY_KEY ? colors.primary : colors.textMuted}
+                  name={selectedCategoryKey === MANUAL_TRIAGE_CATEGORY_KEY ? "radio-button-checked" : "radio-button-unchecked"}
                   size={22}
                 />
-              </View>
+              </Pressable>
             ) : null}
           </>
         ) : null}
@@ -1352,14 +1377,28 @@ export default function NewRequestScreen() {
             </Text>
           </View>
 
-          <Pressable onPress={handleTakePhoto} style={styles.addPhotoButton}>
-            <MaterialIcons
-              color={colors.primary}
-              name="photo-camera"
-              size={20}
-            />
-            <Text style={styles.addPhotoText}>Câmera</Text>
-          </Pressable>
+          <View style={styles.photoActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tirar foto com a câmera"
+              disabled={isPickingPhotos || images.length >= MAX_IMAGES}
+              onPress={() => handlePickPhotos("camera")}
+              style={styles.addPhotoButton}
+            >
+              <MaterialIcons color={colors.primary} name="photo-camera" size={20} />
+              <Text style={styles.addPhotoText}>Câmera</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Escolher fotos da galeria"
+              disabled={isPickingPhotos || images.length >= MAX_IMAGES}
+              onPress={() => handlePickPhotos("gallery")}
+              style={styles.addPhotoButton}
+            >
+              <MaterialIcons color={colors.primary} name="photo-library" size={20} />
+              <Text style={styles.addPhotoText}>Galeria</Text>
+            </Pressable>
+          </View>
         </View>
 
         {images.length > 0 ? (
@@ -1381,17 +1420,17 @@ export default function NewRequestScreen() {
             ))}
           </View>
         ) : (
-          <Pressable onPress={handleTakePhoto} style={styles.emptyPhotoBox}>
+          <View style={styles.emptyPhotoBox}>
             <MaterialIcons
               color={colors.primary}
               name="photo-camera"
               size={28}
             />
-            <Text style={styles.emptyPhotoTitle}>Nenhuma foto tirada</Text>
+            <Text style={styles.emptyPhotoTitle}>Nenhuma foto adicionada</Text>
             <Text style={styles.emptyPhotoDescription}>
-              Você pode continuar sem foto ou tocar aqui para abrir a câmera.
+              Você pode continuar sem foto ou usar Câmera e Galeria acima.
             </Text>
-          </Pressable>
+          </View>
         )}
       </View>
 
@@ -1579,13 +1618,17 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   photoHeader: {
-    alignItems: "center",
-    flexDirection: "row",
+    alignItems: "flex-start",
     gap: spacing.md,
     justifyContent: "space-between",
   },
   photoHeading: {
-    flex: 1,
+    alignSelf: "stretch",
+  },
+  photoActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
   },
   photoHint: {
     color: colors.textMuted,
