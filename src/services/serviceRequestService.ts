@@ -14,7 +14,7 @@ export type CreateServiceRequestImage = {
 
 export type CreateServiceRequestPayload = {
   description: string;
-  categoryId?: string;
+  categoryId: string;
   clientRequestId?: string;
   latitude: string | number;
   longitude: string | number;
@@ -104,6 +104,9 @@ export const serviceRequestService = {
   },
 
   async create(payload: CreateServiceRequestPayload) {
+    if (!payload.categoryId?.trim()) {
+      throw new Error('Selecione uma categoria antes de enviar a solicitação.');
+    }
     const formData = new FormData();
 
     appendIfDefined(formData, 'description', payload.description);

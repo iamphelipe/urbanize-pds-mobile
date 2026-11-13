@@ -288,6 +288,9 @@ export async function savePendingServiceRequest(
   payload: CreateServiceRequestPayload,
 ) {
   return withStorageLock(async () => {
+    if (!payload.categoryId?.trim()) {
+      throw new Error('Selecione uma categoria antes de salvar a solicitação.');
+    }
     if (!userId.trim()) {
       throw new Error(
         'Não foi possível identificar o cidadão da solicitação.',

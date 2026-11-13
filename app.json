@@ -2,7 +2,7 @@
   "expo": {
     "name": "Urbanize PDS",
     "slug": "urbanize-pds",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/images/urbanize-app-icon.png",
     "scheme": "urbanizepds",
@@ -20,6 +20,7 @@
     },
     "android": {
       "package": "br.edu.urbanizepds.app",
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/urbanize-app-symbol.png"
