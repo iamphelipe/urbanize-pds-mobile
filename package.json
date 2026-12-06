@@ -23,24 +23,24 @@
     "decode-uri-component": "file:./vendor/decode-uri-component",
     "expo": "~57.0.17",
     "expo-apple-authentication": "~57.0.2",
-    "expo-build-properties": "~57.0.15",
+    "expo-build-properties": "~57.0.24",
     "expo-constants": "~57.0.7",
-    "expo-dev-client": "~57.0.16",
+    "expo-dev-client": "~57.0.22",
     "expo-file-system": "~57.0.7",
     "expo-font": "~57.0.1",
-    "expo-haptics": "~57.0.2",
-    "expo-image": "~57.0.3",
-    "expo-image-picker": "~57.0.14",
-    "expo-linking": "~57.0.8",
-    "expo-location": "~57.0.14",
-    "expo-notifications": "~57.0.20",
-    "expo-router": "~57.0.17",
-    "expo-secure-store": "~57.0.2",
-    "expo-splash-screen": "~57.0.8",
+    "expo-haptics": "~57.0.3",
+    "expo-image": "~57.0.5",
+    "expo-image-picker": "~57.0.22",
+    "expo-linking": "~57.0.14",
+    "expo-location": "~57.0.24",
+    "expo-notifications": "~57.0.26",
+    "expo-router": "~57.0.32",
+    "expo-secure-store": "~57.0.4",
+    "expo-splash-screen": "~57.0.12",
     "expo-status-bar": "~57.0.1",
-    "expo-symbols": "~57.0.2",
-    "expo-system-ui": "~57.0.3",
-    "expo-web-browser": "~57.0.2",
+    "expo-symbols": "~57.0.3",
+    "expo-system-ui": "~57.0.4",
+    "expo-web-browser": "~57.0.3",
     "image-size": "file:./vendor/image-size",
     "react": "19.2.3",
     "react-dom": "19.2.3",
@@ -56,16 +56,16 @@
     "react-native-web": "~0.21.0",
     "react-native-worklets": "0.10.1",
     "socket.io-client": "^4.8.3",
-    "zod": "^4.4.3",
+    "zod": "^4.6.6",
     "zustand": "^5.0.14"
   },
   "devDependencies": {
     "@types/react": "~19.2.10",
+    "braces": "file:./vendor/braces",
     "eslint": "^9.25.0",
     "eslint-config-expo": "~57.0.2",
-    "typescript": "~6.0.3",
     "node-forge": "file:./vendor/node-forge",
-    "braces": "file:./vendor/braces"
+    "typescript": "~6.0.3"
   },
   "overrides": {
     "js-yaml": "4.3.2",
@@ -82,7 +82,12 @@
       "decode-uri-component": "$decode-uri-component"
     },
     "node-forge": "$node-forge",
-    "braces": "$braces"
+    "braces": "$braces",
+    "ws@7": "7.5.14",
+    "ws@8": "8.23.0",
+    "@expo/fingerprint": {
+      "minimatch": "11.0.10"
+    }
   },
   "expo": {
     "doctor": {
