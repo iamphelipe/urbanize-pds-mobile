@@ -101,3 +101,86 @@ test('DEF05: não grava na fila offline sem uma categoria escolhida', async () =
   await assert.rejects(storage.savePendingServiceRequest('citizen', { ...payload, categoryId: undefined }), /Selecione uma categoria/);
   assert.deepEqual(await storage.getPendingServiceRequests('citizen'), []);
 });
+
+test('reconexão envia sem botão mesmo quando o pedido é salvo depois do evento e a primeira tentativa falha', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const { storage } = setupQueue();
+  const sent = [];
+  const invalidated = [];
+  const sync = loadModule('src/offline/pendingServiceRequestSync.ts', {
+    '@/src/lib/api': { isApiRequestError: (error) => error.name === 'ApiRequestError' },
+    '@/src/offline/pendingServiceRequestStorage': storage,
+    '@/src/services/serviceRequestService': { serviceRequestService: { create: async (data) => {
+      sent.push(data.clientRequestId);
+      if (sent.length === 1) {
+        throw Object.assign(new Error('Sem conexão'), { name: 'ApiRequestError' });
+      }
+    } } },
+  });
+
+  let networkChanged;
+  let cleanup;
+  const auth = { user: { id: 'citizen' }, status: 'authenticated' };
+  const { usePendingServiceRequestSync } = loadModule('hooks/usePendingServiceRequestSync.ts', {
+    '@react-native-community/netinfo': { addEventListener: (listener) => {
+      networkChanged = listener;
+      return () => {};
+    } },
+    react: { useEffect: (effect) => { cleanup = effect(); } },
+    'react-native': {
+      AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) },
+      Platform: { OS: 'android' },
+    },
+    '@/src/lib/queryClient': { queryClient: { invalidateQueries: async ({ queryKey }) => invalidated.push(queryKey) } },
+    '@/src/offline/pendingServiceRequestStorage': storage,
+    '@/src/offline/pendingServiceRequestSync': sync,
+    '@/src/store/authStore': { useAuthStore: Object.assign((select) => select(auth), { getState: () => auth }) },
+  });
+  usePendingServiceRequestSync();
+  t.after(cleanup);
+
+  networkChanged({ isConnected: false, isInternetReachable: false });
+  assert.deepEqual(sent, []);
+  networkChanged({ isConnected: true, isInternetReachable: true });
+  await settle();
+
+  const pending = await storage.savePendingServiceRequest('citizen', payload);
+  await settle();
+  assert.deepEqual(sent, [pending.localId]);
+  assert.equal((await storage.getPendingServiceRequests('citizen'))[0].status, 'PENDING');
+
+  t.mock.timers.tick(5_000);
+  await settle();
+  assert.deepEqual(sent, [pending.localId, pending.localId]);
+  assert.deepEqual(await storage.getPendingServiceRequests('citizen'), []);
+  assert.ok(invalidated.some(([key]) => key === 'service-requests'));
+});
+
+test('prefeitura indisponível preserva o pedido, não repete automaticamente e não trava o próximo', async () => {
+  const { storage } = setupQueue();
+  const rejected = await storage.savePendingServiceRequest('citizen', payload);
+  const valid = await storage.savePendingServiceRequest('citizen', { ...payload, city: 'Outra cidade' });
+  const attempts = [];
+  const message = 'Esta cidade ainda não possui uma prefeitura ativa com gestor cadastrado no Urbanize';
+  const sync = loadModule('src/offline/pendingServiceRequestSync.ts', {
+    '@/src/lib/api': { isApiRequestError: (error) => error.status === 400 },
+    '@/src/offline/pendingServiceRequestStorage': storage,
+    '@/src/services/serviceRequestService': { serviceRequestService: { create: async (data) => {
+      attempts.push(data.clientRequestId);
+      if (data.clientRequestId === rejected.localId) {
+        throw Object.assign(new Error(message), { status: 400 });
+      }
+    } } },
+  });
+
+  const result = await sync.syncPendingServiceRequests('citizen');
+  assert.equal(result.sent, 1);
+  assert.equal(result.failed, 1);
+  assert.equal(result.shouldRetry, false);
+  const [remaining] = await storage.getPendingServiceRequests('citizen');
+  assert.equal(remaining.status, 'FAILED');
+  assert.equal(remaining.lastError, message);
+  await sync.syncPendingServiceRequests('citizen');
+  assert.deepEqual(attempts.sort(), [rejected.localId, valid.localId].sort());
+});

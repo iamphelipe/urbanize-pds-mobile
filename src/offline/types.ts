@@ -21,6 +21,7 @@ export type PendingServiceRequest = {
   status: PendingServiceRequestStatus;
   attempts: number;
   lastError: string | null;
+  requiresManualRetry?: boolean;
   payload: Omit<CreateServiceRequestPayload, 'images'> & {
     images: PendingServiceRequestImage[];
   };

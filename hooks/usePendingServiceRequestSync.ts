@@ -1,133 +1,123 @@
 import NetInfo from '@react-native-community/netinfo';
 import { useEffect } from 'react';
-import {
-  AppState,
-  Platform,
-} from 'react-native';
-import type { AppStateStatus } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
-import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { queryClient } from '@/src/lib/queryClient';
+import { subscribeToSavedPendingRequests } from '@/src/offline/pendingServiceRequestStorage';
 import { syncPendingServiceRequests } from '@/src/offline/pendingServiceRequestSync';
 import { useAuthStore } from '@/src/store/authStore';
 
-function isNetworkReallyAvailable(
-  isConnected: boolean | null,
-  isInternetReachable: boolean | null,
-) {
-  return (
-    isConnected === true &&
-    isInternetReachable !== false
-  );
-}
+const INITIAL_RETRY_MS = 5_000;
+const MAX_RETRY_MS = 60_000;
 
 export function usePendingServiceRequestSync() {
-  const isOnline = useOnlineStatus();
-
-  const userId = useAuthStore(
-    (state) => state.user?.id ?? null,
-  );
-
-  const authStatus = useAuthStore(
-    (state) => state.status,
-  );
+  const userId = useAuthStore((state) => state.user?.id ?? null);
+  const authStatus = useAuthStore((state) => state.status);
 
   useEffect(() => {
-    if (
-      Platform.OS === 'web' ||
-      !isOnline ||
-      authStatus !== 'authenticated' ||
-      !userId
-    ) {
-      return undefined;
+    if (Platform.OS === 'web' || authStatus !== 'authenticated' || !userId) {
+      return;
     }
 
     const activeUserId = userId;
     let cancelled = false;
-    let previousAppState = AppState.currentState;
+    let online = false;
+    let syncing = false;
+    let syncRequested = false;
+    let retryDelay = INITIAL_RETRY_MS;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
-    async function syncPendingRequests() {
+    function canSend() {
+      const auth = useAuthStore.getState();
+      return !cancelled && online && AppState.currentState === 'active' &&
+        auth.status === 'authenticated' && auth.user?.id === activeUserId;
+    }
+
+    function clearRetry() {
+      if (timer !== undefined) {
+        clearTimeout(timer);
+        timer = undefined;
+      }
+    }
+
+    async function sync() {
+      if (!canSend() || syncing) return;
+      syncing = true;
+      syncRequested = false;
+      let shouldRetry = false;
+
       try {
-        if (
-          cancelled ||
-          AppState.currentState !== 'active'
-        ) {
-          return;
+        const result = await syncPendingServiceRequests(activeUserId, canSend);
+        shouldRetry = result.shouldRetry;
+
+        if (!cancelled && result.total > 0) {
+          void queryClient.invalidateQueries({
+            queryKey: ['pending-service-requests', activeUserId],
+          });
+
+          if (result.sent > 0) {
+            void queryClient.invalidateQueries({
+              queryKey: ['service-requests', activeUserId],
+            });
+          }
         }
-
-        const networkState = await NetInfo.fetch();
-
-        if (
-          cancelled ||
-          !isNetworkReallyAvailable(
-            networkState.isConnected,
-            networkState.isInternetReachable,
-          )
-        ) {
-          return;
-        }
-
-        const result =
-          await syncPendingServiceRequests(activeUserId);
-
-        if (
-          cancelled ||
-          useAuthStore.getState().user?.id !== activeUserId ||
-          result.total === 0
-        ) {
-          return;
-        }
-
-        await Promise.all([
-          queryClient.invalidateQueries({
-            queryKey: [
-              'pending-service-requests',
-              activeUserId,
-            ],
-          }),
-          queryClient.invalidateQueries({
-            queryKey: ['service-requests', activeUserId],
-          }),
-        ]);
       } catch (error) {
         if (!cancelled) {
-          console.log(
-            '[Urbanize Offline Sync] Não foi possível sincronizar a fila.',
-            error,
-          );
+          console.log('[Urbanize Offline Sync] Não foi possível sincronizar a fila.', error);
+        }
+      } finally {
+        syncing = false;
+
+        if (canSend()) {
+          if (syncRequested) {
+            void sync();
+          } else if (shouldRetry) {
+            timer = setTimeout(() => {
+              timer = undefined;
+              void sync();
+            }, retryDelay);
+            retryDelay = Math.min(retryDelay * 2, MAX_RETRY_MS);
+          } else {
+            retryDelay = INITIAL_RETRY_MS;
+          }
         }
       }
     }
 
-    function handleAppStateChange(
-      nextAppState: AppStateStatus,
-    ) {
-      const becameActive =
-        previousAppState !== 'active' &&
-        nextAppState === 'active';
-
-      previousAppState = nextAppState;
-
-      if (becameActive) {
-        void syncPendingRequests();
-      }
+    function requestSync() {
+      clearRetry();
+      syncRequested = true;
+      void sync();
     }
 
-    void syncPendingRequests();
+    const unsubscribeNetwork = NetInfo.addEventListener((state) => {
+      const wasOnline = online;
+      online = state.isConnected === true && state.isInternetReachable !== false;
 
-    const appStateSubscription =
-      AppState.addEventListener(
-        'change',
-        handleAppStateChange,
-      );
+      if (!online) {
+        clearRetry();
+      } else if (!wasOnline) {
+        retryDelay = INITIAL_RETRY_MS;
+        requestSync();
+      }
+    });
+    const unsubscribeQueue = subscribeToSavedPendingRequests((savedUserId) => {
+      if (savedUserId === activeUserId) requestSync();
+    });
+    const appStateSubscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        requestSync();
+      } else {
+        clearRetry();
+      }
+    });
 
     return () => {
       cancelled = true;
+      clearRetry();
+      unsubscribeNetwork();
+      unsubscribeQueue();
       appStateSubscription.remove();
     };
-  }, [
-    authStatus,
-    isOnline,
-    userId,
-  ]);
+  }, [authStatus, userId]);
 }
