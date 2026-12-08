@@ -11,6 +11,7 @@ export type PendingServiceRequestSyncResult = {
   total: number;
   sent: number;
   failed: number;
+  shouldRetry: boolean;
 };
 
 export type PendingServiceRequestItemSyncResult = {
@@ -22,6 +23,7 @@ export type PendingServiceRequestItemSyncResult = {
 type InternalItemSyncResult =
   PendingServiceRequestItemSyncResult & {
     shouldStopQueue: boolean;
+    shouldRetry?: boolean;
   };
 
 let syncOperation: Promise<void> = Promise.resolve();
@@ -61,27 +63,32 @@ function getSyncErrorMessage(error: unknown) {
   return 'Não foi possível enviar a solicitação.';
 }
 
-function shouldStopSyncAfterError(error: unknown) {
+function classifySyncError(error: unknown) {
   if (!isApiRequestError(error)) {
-    return false;
+    return 'manual';
   }
 
-  return (
+  if (error.status === 401) {
+    return 'session';
+  }
+
+  if (
     error.status === undefined ||
-    error.status === 401 ||
-    error.status === 403 ||
+    error.status === 408 ||
+    error.status === 425 ||
     error.status === 429 ||
-    (
-      error.status !== undefined &&
-      error.status >= 500 &&
-      error.status <= 599
-    )
-  );
+    error.status >= 500
+  ) {
+    return 'transient';
+  }
+
+  return 'manual';
 }
 
 async function syncPendingRequestItem(
   userId: string,
   pendingRequest: PendingServiceRequest,
+  canSend = () => true,
 ): Promise<InternalItemSyncResult> {
   const attempts = pendingRequest.attempts + 1;
 
@@ -93,6 +100,7 @@ async function syncPendingRequestItem(
         status: 'SENDING',
         attempts,
         lastError: null,
+        requiresManualRetry: false,
       },
     );
 
@@ -102,6 +110,18 @@ async function syncPendingRequestItem(
       outcome: 'NOT_FOUND',
       error: null,
       shouldStopQueue: false,
+    };
+  }
+
+  if (!canSend()) {
+    await updatePendingServiceRequest(userId, requestToSend.localId, {
+      status: 'PENDING',
+    });
+    return {
+      localId: requestToSend.localId,
+      outcome: 'NOT_FOUND',
+      error: null,
+      shouldStopQueue: true,
     };
   }
 
@@ -124,16 +144,17 @@ async function syncPendingRequestItem(
       shouldStopQueue: false,
     };
   } catch (error) {
-    const errorMessage =
-      getSyncErrorMessage(error);
+    const errorMessage = getSyncErrorMessage(error);
+    const failure = classifySyncError(error);
 
     await updatePendingServiceRequest(
       userId,
       requestToSend.localId,
       {
-        status: 'FAILED',
+        status: failure === 'manual' ? 'FAILED' : 'PENDING',
         attempts,
-        lastError: errorMessage,
+        lastError: failure === 'transient' ? null : errorMessage,
+        requiresManualRetry: failure === 'manual',
       },
     );
 
@@ -141,33 +162,37 @@ async function syncPendingRequestItem(
       localId: requestToSend.localId,
       outcome: 'FAILED',
       error: errorMessage,
-      shouldStopQueue:
-        shouldStopSyncAfterError(error),
+      shouldStopQueue: failure !== 'manual',
+      shouldRetry: failure === 'transient',
     };
   }
 }
 
 async function runPendingServiceRequestSync(
   userId: string,
+  canSend: () => boolean,
 ): Promise<PendingServiceRequestSyncResult> {
   const pendingRequests =
     await getPendingServiceRequests(userId);
 
-  const requestsInCreationOrder = [
-    ...pendingRequests,
-  ].reverse();
+  const requestsInCreationOrder = pendingRequests
+    .filter((request) => !request.requiresManualRetry)
+    .reverse();
 
   const result: PendingServiceRequestSyncResult = {
     total: requestsInCreationOrder.length,
     sent: 0,
     failed: 0,
+    shouldRetry: false,
   };
 
   for (const pendingRequest of requestsInCreationOrder) {
+    if (!canSend()) break;
     const itemResult =
       await syncPendingRequestItem(
         userId,
         pendingRequest,
+        canSend,
       );
 
     if (itemResult.outcome === 'SENT') {
@@ -177,6 +202,8 @@ async function runPendingServiceRequestSync(
     if (itemResult.outcome === 'FAILED') {
       result.failed += 1;
     }
+
+    if (itemResult.shouldRetry) result.shouldRetry = true;
 
     if (itemResult.shouldStopQueue) {
       break;
@@ -241,6 +268,7 @@ export async function syncPendingServiceRequest(
 
 export async function syncPendingServiceRequests(
   userId: string,
+  canSend = () => true,
 ) {
   const normalizedUserId = userId.trim();
 
@@ -253,6 +281,7 @@ export async function syncPendingServiceRequests(
   return withSyncLock(() =>
     runPendingServiceRequestSync(
       normalizedUserId,
+      canSend,
     ),
   );
 }

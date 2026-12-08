@@ -32,10 +32,20 @@ const QUEUE_FILE = new File(
 
 let storageOperation: Promise<void> = Promise.resolve();
 
+const savedRequestListeners = new Set<(userId: string) => void>();
+
+export function subscribeToSavedPendingRequests(listener: (userId: string) => void) {
+  savedRequestListeners.add(listener);
+  return () => {
+    savedRequestListeners.delete(listener);
+  };
+}
+
 type PendingRequestUpdate = {
   status?: PendingServiceRequestStatus;
   attempts?: number;
   lastError?: string | null;
+  requiresManualRetry?: boolean;
 };
 
 function ensureStorageDirectories() {
@@ -287,7 +297,7 @@ export async function savePendingServiceRequest(
   userId: string,
   payload: CreateServiceRequestPayload,
 ) {
-  return withStorageLock(async () => {
+  const savedRequest = await withStorageLock(async () => {
     if (!payload.categoryId?.trim()) {
       throw new Error('Selecione uma categoria antes de salvar a solicitação.');
     }
@@ -341,6 +351,12 @@ export async function savePendingServiceRequest(
       throw error;
     }
   });
+
+  for (const listener of savedRequestListeners) {
+    listener(userId);
+  }
+
+  return savedRequest;
 }
 
 export async function getPendingServiceRequests(

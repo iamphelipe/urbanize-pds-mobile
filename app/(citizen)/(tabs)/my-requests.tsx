@@ -283,7 +283,7 @@ function PendingRequestCard({
     ? 'Enviando para o Urbanize'
     : isFailed
       ? 'Envio não concluído'
-      : 'Salvo no aparelho';
+      : 'Salvo no aparelho. O envio é automático quando houver conexão.';
 
   return (
     <View style={[styles.card, styles.pendingCard]}>
@@ -392,12 +392,12 @@ function PendingRequestCard({
         </Text>
       </View>
 
-      {isOnline && !isActivelySending ? (
+      {isOnline && isFailed ? (
         <Button
           onPress={() => {
             void onSend(request.localId);
           }}
-          title="Enviar agora"
+          title="Tentar novamente"
           variant="secondary"
         />
       ) : null}
