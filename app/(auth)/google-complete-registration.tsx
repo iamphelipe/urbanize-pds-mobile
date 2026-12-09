@@ -15,7 +15,7 @@ import {
   formatPhone,
   isAtLeast18YearsOld,
   onlyDigits,
-  optionalCpfToApi,
+  cpfToApi,
 } from "@/src/utils/citizenRegistration";
 
 export default function GoogleCompleteRegistrationScreen() {
@@ -88,7 +88,7 @@ export default function GoogleCompleteRegistrationScreen() {
 
     try {
       const cleanName = name.trim();
-      const cpfDigits = optionalCpfToApi(cpf);
+      const cpfDigits = cpfToApi(cpf);
       const phoneDigits = onlyDigits(phone);
 
       if (cleanName.length < 3 || cleanName.length > 120) {
@@ -186,7 +186,7 @@ export default function GoogleCompleteRegistrationScreen() {
         <Input
           editable={!isLoading}
           keyboardType="number-pad"
-          label="CPF (opcional)"
+          label="CPF (obrigatório)"
           onChangeText={(value) => setCpf(formatCpf(value))}
           placeholder="000.000.000-00"
           value={cpf}

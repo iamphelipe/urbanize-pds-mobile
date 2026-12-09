@@ -9,7 +9,7 @@ export type RegisterPayload = {
   name: string;
   email: string;
   password: string;
-  cpf?: string;
+  cpf: string;
   phone?: string;
   birthDate?: string;
 };
@@ -76,7 +76,7 @@ export type GoogleAuthenticationResponse =
 export type CompleteGoogleRegistrationPayload = {
   continuationToken: string;
   name: string;
-  cpf?: string;
+  cpf: string;
   birthDate: string;
   phone?: string;
 };
