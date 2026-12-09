@@ -2,14 +2,33 @@ export function onlyDigits(value: string) {
   return value.replace(/\D/g, "");
 }
 
-export function optionalCpfToApi(value: string) {
-  const digits = onlyDigits(value);
+function cpfCheckDigit(digits: string) {
+  const sum = Array.from(digits).reduce(
+    (total, digit, index) => total + Number(digit) * (digits.length + 1 - index),
+    0,
+  );
+  const remainder = sum % 11;
+  return remainder < 2 ? 0 : 11 - remainder;
+}
 
-  if (value.trim() && digits.length !== 11) {
-    throw new Error("Informe um CPF válido com 11 dígitos ou deixe o campo vazio.");
+export function cpfToApi(value: string) {
+  if (!value.trim()) {
+    throw new Error("Informe seu CPF.");
   }
 
-  return digits || undefined;
+  const digits = onlyDigits(value);
+  if (!/^(?:\d{11}|\d{3}\.\d{3}\.\d{3}-\d{2})$/.test(value.trim())) {
+    throw new Error("Informe um CPF válido com 11 dígitos.");
+  }
+
+  const base = digits.slice(0, 9);
+  const firstDigit = cpfCheckDigit(base);
+  const secondDigit = cpfCheckDigit(base + firstDigit);
+  if (/^(\d)\1{10}$/.test(digits) || digits.slice(9) !== `${firstDigit}${secondDigit}`) {
+    throw new Error("Informe um CPF válido.");
+  }
+
+  return digits;
 }
 
 export function formatCpf(value: string) {

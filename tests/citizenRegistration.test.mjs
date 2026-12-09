@@ -5,17 +5,18 @@ import ts from 'typescript';
 
 const source = readFileSync(new URL('../src/utils/citizenRegistration.ts', import.meta.url), 'utf8');
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } });
-const { optionalCpfToApi } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+const { cpfToApi } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 
-test('empty CPF is omitted from registration payloads', () => {
+test('exige CPF no cadastro', () => {
   for (const cpf of ['', '   ']) {
-    assert.equal(optionalCpfToApi(cpf), undefined);
-    assert.equal(JSON.stringify({ cpf: optionalCpfToApi(cpf) }), '{}');
+    assert.throws(() => cpfToApi(cpf), /Informe seu CPF/);
   }
 });
-test('filled CPF is normalized and validated', () => {
-  assert.equal(optionalCpfToApi('123.456.789-01'), '12345678901');
-  for (const cpf of ['123', '123456789012', 'abc', '...']) {
-    assert.throws(() => optionalCpfToApi(cpf), /11 dígitos/);
+
+test('normaliza CPF com máscara e valida os dígitos verificadores', () => {
+  assert.equal(cpfToApi(' 529.982.247-25 '), '52998224725');
+  assert.equal(cpfToApi('01234567890'), '01234567890');
+  for (const cpf of ['123', '123456789012', 'abc', '...', '52998224725x', '11111111111', '52998224726']) {
+    assert.throws(() => cpfToApi(cpf), /CPF válido/);
   }
 });
