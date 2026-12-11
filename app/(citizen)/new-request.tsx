@@ -848,7 +848,7 @@ export default function NewRequestScreen() {
     if (!selectedCategory) {
       reportValidationError(
         "category",
-        "Selecione a área responsável e o tipo de serviço.",
+        "Selecione a secretaria desejada e o tipo de serviço.",
       );
       return;
     }
@@ -1068,7 +1068,7 @@ export default function NewRequestScreen() {
       <View style={styles.categorySection}>
         <Text style={styles.sectionTitle}>Classificação do serviço</Text>
         <Text style={styles.categoryHelp}>
-          Primeiro selecione a área responsável. Depois escolha o serviço que
+          Primeiro selecione a secretaria desejada. Depois escolha o serviço que
           melhor representa o problema.
         </Text>
 
@@ -1185,7 +1185,7 @@ export default function NewRequestScreen() {
               {categoriesQuery.data.municipality.state}
             </Text>
 
-            <Text style={styles.label}>Área responsável</Text>
+            <Text style={styles.label}>Secretaria desejada</Text>
             <View style={styles.categoryGrid}>
               {departments.map((department) => {
                 const selected = selectedAreaId === department.id;
