@@ -1,6 +1,6 @@
-import { Href, router } from "expo-router";
+import { Href, Redirect, router } from "expo-router";
 import { MaterialIcons } from "@expo/vector-icons";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 
 import { Button } from "@/src/components/Button";
@@ -9,16 +9,14 @@ import { hasCompletedOnboarding } from "@/src/storage/onboardingStorage";
 import { OpeningAnimation } from "@/src/components/OpeningAnimation";
 import { Screen } from "@/src/components/Screen";
 import { PlatformDisclosure } from "@/src/components/PlatformDisclosure";
-import { citizenAddressService } from "@/src/services/citizenAddressService";
 import { useAuthStore } from "@/src/store/authStore";
 import { colors, radii, spacing } from "@/src/theme/theme";
 
 export default function IndexScreen() {
-  const { finishSignOutNavigation, isLoading, isSigningOut, status, user } =
+  const { finishSignOutNavigation, isSigningOut, status } =
     useAuthStore();
   const [hasOpeningAnimationFinished, setHasOpeningAnimationFinished] =
     useState(() => status !== "loading");
-  const isNavigatingRef = useRef(false);
 
   const [onboardingStatus, setOnboardingStatus] = useState<
     "checking" | "completed" | "redirecting" | "error"
@@ -66,50 +64,6 @@ export default function IndexScreen() {
   }, [hasOpeningAnimationFinished, onboardingRetry]);
 
   useEffect(() => {
-    let isMounted = true;
-
-    async function prepareNavigation() {
-      if (
-        status === "loading" ||
-        isLoading ||
-        isSigningOut ||
-        !hasOpeningAnimationFinished ||
-        onboardingStatus !== "completed" ||
-        isNavigatingRef.current
-      ) {
-        return;
-      }
-
-      if (status === "anonymous") {
-        return;
-      }
-
-      isNavigatingRef.current = true;
-
-      const address = await citizenAddressService.getMyAddress();
-
-      if (!isMounted) {
-        return;
-      }
-
-      router.replace((address ? "/home" : "/address-setup/map") as Href);
-    }
-
-    prepareNavigation();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [
-    hasOpeningAnimationFinished,
-    onboardingStatus,
-    isLoading,
-    isSigningOut,
-    status,
-    user,
-  ]);
-
-  useEffect(() => {
     if (status === "anonymous" && isSigningOut) {
       finishSignOutNavigation();
     }
@@ -148,8 +102,12 @@ export default function IndexScreen() {
     return <Loading message="Preparando sua experiência..." />;
   }
 
-  if (status === "loading" || status === "authenticated") {
+  if (status === "loading") {
     return <Loading message="Preparando o Urbanize..." />;
+  }
+
+  if (status === "authenticated") {
+    return <Redirect href="/home" />;
   }
 
   return <VisitorHome />;

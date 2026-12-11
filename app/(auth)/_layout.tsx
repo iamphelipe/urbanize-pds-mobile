@@ -1,41 +1,17 @@
-import { Href, Stack, router } from 'expo-router';
-import { useEffect } from 'react';
+import { Redirect, Stack } from 'expo-router';
 
 import { Loading } from '@/src/components/Loading';
-import { citizenAddressService } from '@/src/services/citizenAddressService';
 import { useAuthStore } from '@/src/store/authStore';
 
 export default function AuthLayout() {
-  const { status, user } = useAuthStore();
+  const status = useAuthStore((state) => state.status);
 
-  useEffect(() => {
-    let isMounted = true;
-
-    async function redirectAuthenticatedUser() {
-      if (status !== 'authenticated' || !user) {
-        return;
-      }
-
-      const address = await citizenAddressService.getMyAddress();
-
-      if (!isMounted) {
-        return;
-      }
-
-      router.replace(
-        (address ? '/home' : '/address-setup/map') as Href,
-      );
-    }
-
-    redirectAuthenticatedUser();
-
-    return () => {
-      isMounted = false;
-    };
-  }, [status, user]);
-
-  if (status === 'loading' || user) {
+  if (status === 'loading') {
     return <Loading message="Carregando sua sessão..." />;
+  }
+
+  if (status === 'authenticated') {
+    return <Redirect href="/home" />;
   }
 
   return (

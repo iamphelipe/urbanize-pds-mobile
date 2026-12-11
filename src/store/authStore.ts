@@ -321,8 +321,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   async signIn(payload) {
     markAuthSessionChanged();
+    // Keep the auth screen mounted so it can display a failed attempt.
     set({
-      status: "loading",
       isLoading: true,
       isSigningOut: false,
     });
@@ -382,7 +382,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   async verifyEmail(payload) {
     markAuthSessionChanged();
     set({
-      status: "loading",
       isLoading: true,
       isSigningOut: false,
     });
